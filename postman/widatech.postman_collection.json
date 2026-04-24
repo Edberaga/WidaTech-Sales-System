@@ -1,0 +1,247 @@
+{
+  "info": {
+    "_postman_id": "widatech-invoice-module-collection",
+    "name": "WidaTech Invoice Module",
+    "description": "All REST endpoints for the Senior Backend (MERN) technical challenge. Run 'Products: Search' first — it auto-captures the first productId into the collection variable {{productId}}, which lets 'Invoices: Create' work without manual edits.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001",
+      "type": "string"
+    },
+    {
+      "key": "productId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "cursor",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "Products: Search",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "pm.test('envelope ok', () => pm.expect(body.ok).to.eql(true));",
+              "if (body.ok && Array.isArray(body.data) && body.data.length > 0) {",
+              "  pm.collectionVariables.set('productId', body.data[0].id);",
+              "  console.log('Captured productId =', body.data[0].id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/products?q=wireless&limit=5",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "products"],
+          "query": [
+            { "key": "q", "value": "wireless" },
+            { "key": "limit", "value": "5" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Products: Case-insensitive (APPLE)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/products?q=WIRELESS",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "products"],
+          "query": [{ "key": "q", "value": "WIRELESS" }]
+        }
+      }
+    },
+    {
+      "name": "Invoices: List (first page)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('status 200', () => pm.response.to.have.status(200));",
+              "pm.test('has data and nextCursor', () => {",
+              "  pm.expect(Array.isArray(body.data)).to.eql(true);",
+              "  pm.expect(body).to.have.property('nextCursor');",
+              "});",
+              "if (body.nextCursor) {",
+              "  pm.collectionVariables.set('cursor', body.nextCursor);",
+              "  console.log('Captured cursor =', body.nextCursor);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/invoices?limit=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "invoices"],
+          "query": [{ "key": "limit", "value": "10" }]
+        }
+      }
+    },
+    {
+      "name": "Invoices: List (next page via cursor)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/invoices?limit=10&cursor={{cursor}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "invoices"],
+          "query": [
+            { "key": "limit", "value": "10" },
+            { "key": "cursor", "value": "{{cursor}}" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Invoices: Create",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('status 201', () => pm.response.to.have.status(201));",
+              "pm.test('totalAmount computed server-side', () => {",
+              "  pm.expect(body.data.totalAmount).to.be.a('number').and.be.greaterThan(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"date\": \"2026-04-25T00:00:00.000Z\",\n  \"customerName\": \"Postman Test Customer\",\n  \"salespersonName\": \"Postman Bot\",\n  \"notes\": \"Created from the Postman collection\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"quantity\": 3 }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/invoices",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "invoices"]
+        },
+        "description": "Run 'Products: Search' first so {{productId}} is populated. This request creates a real row in MySQL — verify in TablePlus afterward."
+      }
+    },
+    {
+      "name": "Invoices: Create (missing fields → 400)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerName\": \"Missing everything else\",\n  \"items\": []\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/invoices",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "invoices"]
+        }
+      }
+    },
+    {
+      "name": "Invoices: Create (bad productId → 404)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"date\": \"2026-04-25T00:00:00.000Z\",\n  \"customerName\": \"Ghost Customer\",\n  \"salespersonName\": \"Nobody\",\n  \"items\": [\n    { \"productId\": \"00000000-0000-0000-0000-000000000000\", \"quantity\": 1 }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/invoices",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "invoices"]
+        }
+      }
+    },
+    {
+      "name": "Revenue: Day",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/invoices/revenue?granularity=day",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "invoices", "revenue"],
+          "query": [{ "key": "granularity", "value": "day" }]
+        }
+      }
+    },
+    {
+      "name": "Revenue: Week",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/invoices/revenue?granularity=week",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "invoices", "revenue"],
+          "query": [{ "key": "granularity", "value": "week" }]
+        }
+      }
+    },
+    {
+      "name": "Revenue: Month",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/invoices/revenue?granularity=month",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "invoices", "revenue"],
+          "query": [{ "key": "granularity", "value": "month" }]
+        }
+      }
+    },
+    {
+      "name": "Revenue: Month with date range",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/invoices/revenue?granularity=month&from=2025-11-01&to=2026-04-30",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "invoices", "revenue"],
+          "query": [
+            { "key": "granularity", "value": "month" },
+            { "key": "from", "value": "2025-11-01" },
+            { "key": "to", "value": "2026-04-30" }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+// WidaTech invoice module — MySQL schema.
+// Repository adapters read/write through Prisma; domain layer never imports Prisma types directly.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Product {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  name      String   @db.VarChar(255)
+  imageUrl  String   @db.VarChar(1024)
+  stock     Int
+  price     Decimal  @db.Decimal(14, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  invoiceItems InvoiceItem[]
+
+  @@index([name])
+}
+
+model Invoice {
+  id              String   @id @default(uuid()) @db.VarChar(36)
+  date            DateTime
+  customerName    String   @db.VarChar(255)
+  salespersonName String   @db.VarChar(255)
+  notes           String?  @db.Text
+  totalAmount     Decimal  @db.Decimal(16, 2)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  items InvoiceItem[]
+
+  @@index([date])
+  @@index([createdAt])
+}
+
+model InvoiceItem {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  invoiceId String   @db.VarChar(36)
+  productId String   @db.VarChar(36)
+  quantity  Int
+  unitPrice Decimal  @db.Decimal(14, 2)
+  createdAt DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([invoiceId])
+  @@index([productId])
+}
