@@ -16,6 +16,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm --workspace @widatech/backend run db:generate
       - run: npm run lint
 
   typecheck:
@@ -27,6 +28,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm --workspace @widatech/backend run db:generate
       - run: npm run typecheck
 
   test:
@@ -55,4 +57,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm --workspace @widatech/backend run db:generate
       - run: npm run test
